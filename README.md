@@ -16,7 +16,7 @@ Tested on an SM-S938B running Android 17 (`CP2A.260605.016`, `S938BXXUCDZIF`), w
 
 ### Quick install (prebuilt)
 
-Download `DeviceAsWebcam_ksu_v1.2.zip` from the [latest release](https://github.com/kotn3l/s25-uvc-webcam/releases/latest) and install it from the KernelSU app (Modules, then Install), **after** meta-overlayfs is installed. Then reboot, root as usual and go to [step 3](#3-use-it).
+Download `DeviceAsWebcam_ksu_v1.3.zip` from the [latest release](https://github.com/kotn3l/s25-uvc-webcam/releases/latest) and install it from the KernelSU app (Modules, then Install), **after** meta-overlayfs is installed. Then reboot, root as usual and go to [step 3](#3-use-it).
 
 The release includes the webcam app and its library, taken from a Galaxy S26 Ultra:
 
