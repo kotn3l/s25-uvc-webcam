@@ -118,13 +118,20 @@ The later `No supported stream configurations with format 0x1` error comes from 
 
 The camera and the app deliver a steady 30 fps, but parts of frames are lost on the USB link. The webcam stream is isochronous, so the USB controller (dwc3) must be fed every 125 µs. Its interrupt is pinned to CPU 0, which is also busy with the camera, the JPEG encoder and the UI. When the interrupt runs late, the slot is missed (`dwc3_gadget_giveback ... ==> -18`, EXDEV in the kernel trace), the frame arrives incomplete, and the PC drops it.
 
-`usb_irq.sh` (run by the action button) moves the interrupt to CPU 3 and disables that core's deep idle state, which takes 222 µs to wake from. Switching back to file transfer restores both. Measured on the test phone with a kernel trace of `vb2_buf_done` and `dwc3_gadget_giveback`:
+`usb_irq.sh` (run by the action button) does three things:
+
+- moves the interrupt to CPU 3;
+- disables CPU 3's deep idle state, which takes 222 µs to wake from;
+- makes the interrupt's handler thread real-time (`SCHED_FIFO` 50, the same as the UVC thread). By default it runs at normal priority and waits behind the camera service, which uses most of CPU 3.
+
+Switching back to file transfer undoes all three. Measured on the test phone with a kernel trace of `vb2_buf_done` and `dwc3_gadget_giveback`:
 
 | Setup | Frames with lost data |
 |---|---|
 | Interrupt on CPU 0 (stock) | about 9% |
 | Interrupt on CPU 3 | about 2% |
-| Interrupt on CPU 3, deep idle off | about 0.6% |
+| Interrupt on CPU 3, deep idle off | 0.3 to 0.6% |
+| All three changes | 0 of 900 frames, no missed slots |
 
 Keeping CPU 3 out of deep idle costs a little battery while webcam mode is on.
 
@@ -146,6 +153,7 @@ Reinstalling the module zip deletes the saved copy.
 | White picture | See [section 5](#5-white-picture-with-a-damaged-back-camera). If it comes back after a reboot, see [section 7](#7-camera-choice-resets-after-reboot). |
 | Low frame rate | Pick MJPEG on the PC. Check `cat /config/usb_gadget/g1/functions/uvc.0/streaming/mjpeg/m/720p/dwFrameInterval` shows `333333`. |
 | Stutter or dropped frames | Check the USB interrupt moved: `grep dwc3 /proc/interrupts` gives its number, then `cat /proc/irq/<number>/effective_affinity_list` should show `3`. See [section 6](#6-dropped-frames-at-30-fps). |
+| Camera drops out on Windows for a few seconds, then comes back | Check the Windows event log for "The Windows Camera Frame Server service terminated unexpectedly". On the test PC it crashed in `amdxx64.dll`, the AMD graphics driver's MJPEG decoder, probably on an incomplete frame. Update the AMD driver, or pick an uncompressed (YUYV) format in the app. |
 | Verbose app logs | `adb shell su -c "setprop log.tag.CameraController VERBOSE"`, then restart the app. |
 
 If the phone misbehaves after installing, hold **Volume Down** during boot to start KernelSU in safe mode, which disables all modules.
